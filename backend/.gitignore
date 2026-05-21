@@ -1,0 +1,22 @@
+# Environment variables
+.env
+
+# VS Code
+.vscode/
+
+# Java build files
+target/
+*.class
+
+# Logs
+*.log
+
+# Mac files
+.DS_Store
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Node modules
+node_modules/

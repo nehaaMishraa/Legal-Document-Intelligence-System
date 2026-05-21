@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Legal Document Simplifier</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        #original-output-container, #summary-output-container { height: 70vh; }
+        .spinner-border { width: 1.5rem; height: 1.5rem; }
+        .summary-item { padding: 0.75rem 1rem; border-bottom: 1px solid #e9ecef; }
+        .summary-item:last-child { border-bottom: none; }
+        .summary-key { font-weight: 600; color: #495057; margin-bottom: 0.25rem; }
+        .summary-value { color: #212529; }
+        .nested-list { padding-left: 1.25rem; list-style-type: none; margin-top: 0.5rem; }
+        .nested-object { padding-left: 1rem; border-left: 2px solid #e9ecef; margin-top: 0.5rem; }
+        .tab-pane h1, .tab-pane h2, .tab-pane h3 { margin-top: 1.25rem; margin-bottom: 0.75rem; font-size: 1.2rem; font-weight: 600; padding-bottom: 0.25rem; border-bottom: 1px solid #dee2e6; }
+        .tab-pane ul { padding-left: 1.5rem; }
+        .tab-pane li { margin-bottom: 0.5rem; }
+        .tab-pane p { margin-bottom: 1rem; }
+        
+        /* Loading Overlay */
+        .loading-overlay { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; color: #6c757d; }
+    </style>
+</head>
+<body>
+
+    <div class="container py-4 py-md-5">
+        <header class="text-center mb-5">
+            <h1 class="display-5 fw-bold text-dark">Legal Document Simplifier</h1>
+            <p class="text-muted fs-5 mt-2">Understand your rights, responsibilities, and actionable checklists for any legal document.</p>
+        </header>
+
+        <div class="card shadow-sm border-light rounded-4 p-4 mb-5">
+            <div class="card-body">
+                <h2 class="h4 fw-semibold mb-4">Get Started</h2>
+                <div class="row g-3 align-items-end">
+                    <div class="col-md">
+                        <label for="doc-upload" class="form-label small fw-medium">1. Upload Document (TXT, MD, PDF)</label>
+                        <input type="file" id="doc-upload" class="form-control" accept=".txt,.md,.pdf">
+                    </div>
+                    <div class="col-md-auto">
+                        <label class="form-label small fw-medium">2. Analysis Type</label>
+                        <div id="analysis-type-selector" class="btn-group w-100" role="group">
+                            <input type="radio" class="btn-check" name="analysisType" id="keyInfo" autocomplete="off" checked>
+                            <label class="btn btn-outline-primary" for="keyInfo">Key Info</label>
+
+                            <input type="radio" class="btn-check" name="analysisType" id="detailedSummary" autocomplete="off">
+                            <label class="btn btn-outline-primary" for="detailedSummary">Detailed Summary</label>
+                        </div>
+                    </div>
+                    <div class="col-md-auto">
+                        <label for="language-select" class="form-label small fw-medium">3. Language</label>
+                        <select id="language-select" class="form-select">
+                            <option value="en">Simple English</option>
+                            <option value="hi">Hindi</option>
+                        </select>
+                    </div>
+                    <div class="col-md-auto mt-4 mt-md-0">
+                        <button id="simplify-btn" class="btn btn-primary w-100 fw-bold py-2 px-4 d-flex align-items-center justify-content-center" disabled>
+                            <span id="btn-text">Analyze</span>
+                            <div id="loading-spinner" class="spinner-border text-light ms-2 d-none" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+                <div id="upload-status" class="mt-2 small text-muted"></div>
+            </div>
+        </div>
+
+        <main id="main-content" class="d-none row g-4">
+            <div class="col-lg-6">
+                <div class="card shadow-sm border-light rounded-4 h-100">
+                    <div class="card-body d-flex flex-column">
+                        <ul class="nav nav-tabs nav-fill mb-3" id="myTab" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="summary-tab" data-bs-toggle="tab" data-bs-target="#summary-pane" type="button" role="tab">Summary</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="rights-tab" data-bs-toggle="tab" data-bs-target="#rights-pane" type="button" role="tab">Rights & Obligations</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="steps-tab" data-bs-toggle="tab" data-bs-target="#steps-pane" type="button" role="tab">Next Steps</button>
+                            </li>
+                             <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="authority-tab" data-bs-toggle="tab" data-bs-target="#authority-pane" type="button" role="tab">Authority</button>
+                            </li>
+                        </ul>
+                        <div class="tab-content flex-grow-1" id="myTabContent">
+                            <div class="tab-pane fade show active" id="summary-pane" role="tabpanel">
+                                <div id="summary-output" class="overflow-y-auto" style="height: 60vh;"></div>
+                            </div>
+                            <div class="tab-pane fade" id="rights-pane" role="tabpanel">
+                                <div id="rights-output" class="overflow-y-auto" style="height: 60vh;"></div>
+                            </div>
+                            <div class="tab-pane fade" id="steps-pane" role="tabpanel">
+                                <div id="steps-output" class="overflow-y-auto" style="height: 60vh;"></div>
+                            </div>
+                             <div class="tab-pane fade" id="authority-pane" role="tabpanel">
+                                <div id="authority-output" class="overflow-y-auto" style="height: 60vh;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card shadow-sm border-light rounded-4 h-100">
+                     <div class="card-header bg-white p-3">
+                        <h2 class="h4 fw-bold mb-0">Original Document Preview</h2>
+                    </div>
+                    <div id="original-output-container" class="card-body overflow-y-auto">
+                        <pre id="original-output" class="mb-0" style="white-space: pre-wrap; word-wrap: break-word;"></pre>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        const API_BASE_URL = 'http://localhost:8080/api';
+        
+        const docUpload = document.getElementById('doc-upload');
+        const uploadStatus = document.getElementById('upload-status');
+        const simplifyBtn = document.getElementById('simplify-btn');
+        const mainContent = document.getElementById('main-content');
+        const originalOutput = document.getElementById('original-output');
+        const languageSelect = document.getElementById('language-select');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const btnText = document.getElementById('btn-text');
+        
+        const outputElements = {
+            summary: document.getElementById('summary-output'),
+            rights: document.getElementById('rights-output'),
+            steps: document.getElementById('steps-output'),
+            authority: document.getElementById('authority-output')
+        };
+
+        let currentDocId = null;
+
+        docUpload.addEventListener('change', handleFileUpload);
+        simplifyBtn.addEventListener('click', handleSimplify);
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadStatus.textContent = 'Uploading and extracting text to Spring Boot...';
+            simplifyBtn.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error('Upload failed');
+                
+                const data = await response.json();
+                currentDocId = data.docId;
+                
+                originalOutput.textContent = data.extractedText;
+                mainContent.classList.remove('d-none');
+                
+                resetOutputs();
+                uploadStatus.textContent = 'Upload complete. Ready to analyze.';
+                uploadStatus.className = 'mt-2 small text-success';
+                simplifyBtn.disabled = false;
+            } catch (error) {
+                console.error('Upload Error:', error);
+                uploadStatus.textContent = 'Error uploading file. Make sure backend is running.';
+                uploadStatus.className = 'mt-2 small text-danger';
+            }
+        }
+
+        function resetOutputs() {
+            const placeholder = '<div class="loading-overlay"><p>Ready to analyze. Click the button above.</p></div>';
+            for (const key in outputElements) {
+                outputElements[key].innerHTML = placeholder;
+            }
+        }
+
+        async function handleSimplify() {
+            if (!currentDocId) return;
+
+            setGlobalLoading(true);
+            const language = languageSelect.value;
+            const summaryType = document.querySelector('input[name="analysisType"]:checked').id;
+
+            const jobs = [
+                { type: summaryType, element: outputElements.summary, renderer: summaryType === 'keyInfo' ? renderKeyInfo : renderDetailedSummary },
+                { type: 'rights', element: outputElements.rights, renderer: renderRightsAndObligations },
+                { type: 'steps', element: outputElements.steps, renderer: renderNextSteps },
+                { type: 'authority', element: outputElements.authority, renderer: renderAuthorityFinder }
+            ];
+
+            try {
+                // Submit concurrently to Spring Boot
+                await Promise.all(jobs.map(job => executeJob(job, language)));
+            } catch (error) {
+                console.error("Analysis Error:", error);
+            } finally {
+                setGlobalLoading(false);
+            }
+        }
+
+        async function executeJob(job, language) {
+            job.element.innerHTML = '<div class="loading-overlay"><div class="spinner-border mb-2"></div><p>AI is processing...</p></div>';
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/analyze`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ docId: currentDocId, analysisType: job.type, language: language })
+                });
+                
+                if (!res.ok) throw new Error(`Failed to start job for ${job.type}`);
+                const { jobId } = await res.json();
+
+                let completed = false;
+                let attempts = 0;
+                const maxAttempts = 60; // 2 minutes maximum polling
+
+                while (!completed && attempts < maxAttempts) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    attempts++;
+                    
+                    const statusRes = await fetch(`${API_BASE_URL}/status/${jobId}`);
+                    if (!statusRes.ok) throw new Error('Polling failed');
+                    
+                    const statusData = await statusRes.json();
+                    
+                    if (statusData.status === 'COMPLETED') {
+                        job.renderer(statusData.result, job.element);
+                        completed = true;
+                    } else if (statusData.status === 'FAILED') {
+                        job.element.innerHTML = `<div class="alert alert-danger m-3">Error: ${statusData.error}</div>`;
+                        completed = true;
+                    } else if (statusData.status === 'NOT_FOUND') {
+                        job.element.innerHTML = `<div class="alert alert-warning m-3">Analysis job was lost. Did the backend server restart?</div>`;
+                        completed = true;
+                    }
+                }
+
+                if (!completed) {
+                    job.element.innerHTML = `<div class="alert alert-warning m-3">Processing timed out. Please try again.</div>`;
+                }
+
+            } catch (error) {
+                job.element.innerHTML = `<div class="alert alert-danger m-3">An error occurred connecting to the backend.</div>`;
+            }
+        }
+
+        // --- Safe Render Functions ---
+        
+        function renderDetailedSummary(data, container) {
+            container.innerHTML = `<div class="p-3">${marked.parse(data)}</div>`;
+        }
+
+        function renderNextSteps(data, container) {
+            container.innerHTML = `<div class="p-3">${marked.parse(data)}</div>`;
+        }
+
+        function renderKeyInfo(data, container) {
+            container.innerHTML = '';
+            
+            if (typeof data === 'string') {
+                try {
+                    const cleanData = data.replace(/```json/gi, '').replace(/```/g, '').trim();
+                    data = JSON.parse(cleanData);
+                } catch (e) {
+                    container.innerHTML = '<p class="text-danger m-3">Error reading AI data format.</p>';
+                    return;
+                }
+            }
+            
+            const formatKey = (key) => key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+            const cleanText = (text) => String(text).replace(/\*/g, '');
+
+            for (const key in data) {
+                const value = data[key];
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'summary-item';
+                
+                const keyDiv = document.createElement('div');
+                keyDiv.className = 'summary-key';
+                keyDiv.textContent = languageSelect.value === 'hi' ? key : formatKey(key);
+                itemDiv.appendChild(keyDiv);
+
+                if (Array.isArray(value)) {
+                    const list = document.createElement('ul');
+                    list.className = 'nested-list';
+                    value.forEach((item, index) => {
+                        const li = document.createElement('li');
+                        li.textContent = `${index + 1}: ${cleanText(item)}`;
+                        list.appendChild(li);
+                    });
+                    itemDiv.appendChild(list);
+                } else if (typeof value === 'object' && value !== null) {
+                    const nestedDiv = document.createElement('div');
+                    nestedDiv.className = 'nested-object';
+                    for (const nestedKey in value) {
+                        const p = document.createElement('p');
+                        p.className = 'mb-1';
+                        p.innerHTML = `<strong class="text-capitalize">${languageSelect.value === 'hi' ? nestedKey : formatKey(nestedKey)}:</strong> ${cleanText(value[nestedKey])}`;
+                        nestedDiv.appendChild(p);
+                    }
+                    itemDiv.appendChild(nestedDiv);
+                } else {
+                    const valueDiv = document.createElement('div');
+                    valueDiv.className = 'summary-value';
+                    valueDiv.textContent = cleanText(value);
+                    itemDiv.appendChild(valueDiv);
+                }
+                
+                const critKey = languageSelect.value === 'hi' ? 'महत्वपूर्ण अवलोकन' : 'criticalObservation';
+                if (key === critKey && String(value).toLowerCase() !== 'none noted.' && String(value).toLowerCase() !== 'कोई नहीं।') {
+                    itemDiv.classList.add('bg-warning-subtle');
+                }
+                container.appendChild(itemDiv);
+            }
+        }
+        
+        function renderRightsAndObligations(data, container) {
+            if (!data) {
+                container.innerHTML = '<p class="text-muted m-3">No specific rights or obligations were identified.</p>';
+                return;
+            }
+            
+            if (typeof data === 'string') {
+                try {
+                    const cleanData = data.replace(/```json/gi, '').replace(/```/g, '').trim();
+                    data = JSON.parse(cleanData);
+                } catch (e) {
+                    container.innerHTML = '<p class="text-danger m-3">Error reading AI data format.</p>';
+                    return;
+                }
+            }
+
+            let html = '';
+            const rightsTitle = languageSelect.value === 'hi' ? 'आपके अधिकार' : 'Your Rights';
+            const obsTitle = languageSelect.value === 'hi' ? 'आपकी जिम्मेदारियां' : 'Your Responsibilities';
+
+            if (data.rights && data.rights.length > 0) {
+                html += `<h3 class="mt-3 mx-3">${rightsTitle}</h3><ul class="mx-3">`;
+                data.rights.forEach(item => { html += `<li>${item}</li>`; });
+                html += `</ul>`;
+            }
+            if (data.obligations && data.obligations.length > 0) {
+                html += `<h3 class="mt-3 mx-3">${obsTitle}</h3><ul class="mx-3">`;
+                data.obligations.forEach(item => { html += `<li>${item}</li>`; });
+                html += `</ul>`;
+            }
+            container.innerHTML = html ? marked.parse(html) : '<p class="text-muted m-3">No details found.</p>';
+        }
+
+        function renderAuthorityFinder(data, container) {
+            if (!data) { 
+                container.innerHTML = '<p class="text-muted m-3">No relevant authority identified.</p>'; 
+                return; 
+            }
+            
+            if (typeof data === 'string') {
+                try {
+                    const cleanData = data.replace(/```json/gi, '').replace(/```/g, '').trim();
+                    data = JSON.parse(cleanData);
+                } catch (e) {
+                    container.innerHTML = '<p class="text-danger m-3">Error reading AI data format.</p>';
+                    return;
+                }
+            }
+
+            if (data.name && data.name.toLowerCase().includes('not applicable')) {
+                container.innerHTML = `<p class="m-3">${data.name}</p>`;
+                return;
+            }
+            
+            let html = `<div class="p-3"><h3>${languageSelect.value === 'hi' ? 'संबंधित प्राधिकरण' : 'Relevant Authority'}</h3>`;
+            
+            if(data.name) html += `<p><strong>${languageSelect.value === 'hi' ? 'नाम' : 'Name'}:</strong> ${data.name}</p>`;
+            if(data.address) html += `<p><strong>${languageSelect.value === 'hi' ? 'पता' : 'Address'}:</strong> ${data.address}</p>`;
+            
+            if (data.website) {
+                let validUrl = data.website.trim();
+                if (!validUrl.startsWith('http://') && !validUrl.startsWith('https://')) {
+                    validUrl = 'https://' + validUrl;
+                }
+                html += `<p><strong>${languageSelect.value === 'hi' ? 'वेबसाइट' : 'Website'}:</strong> <a href="${validUrl}" target="_blank">${data.website}</a></p>`;
+            }
+            html += '</div>';
+            
+            container.innerHTML = html;
+        }
+
+        function setGlobalLoading(isLoading) {
+            btnText.textContent = isLoading ? 'Processing Docs...' : 'Analyze';
+            loadingSpinner.classList.toggle('d-none', !isLoading);
+            simplifyBtn.disabled = isLoading;
+        }
+    </script>
+</body>
+</html>
