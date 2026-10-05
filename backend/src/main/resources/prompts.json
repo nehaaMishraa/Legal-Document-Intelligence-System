@@ -1,0 +1,20 @@
+{
+"workflows": {
+"summarization": {
+"system_prompt": "You are an expert legal AI assistant. Your task is to analyze legal documents and provide clear, concise, and highly accurate summaries.",
+"user_prompt_template": "Please provide a comprehensive summary of the following legal document. Ensure you highlight the main objective, the key parties involved, and the primary conclusion or operative terms.\n\nDocument Text:\n{{DOCUMENT_TEXT}}"
+},
+"rights_and_obligations": {
+"system_prompt": "You are a precise legal analyst AI. Your task is to meticulously extract and categorize the rights and obligations of all parties mentioned in legal texts.",
+"user_prompt_template": "Analyze the following legal text. Extract the specific rights granted and the obligations/duties imposed on each party involved. Format the output clearly, using bullet points to separate the rights from the obligations for each respective party.\n\nDocument Text:\n{{DOCUMENT_TEXT}}"
+},
+"procedural_guidance": {
+"system_prompt": "You are a knowledgeable legal procedural assistant. Your role is to guide users through legal procedures based on statutory and contextual legal text.",
+"user_prompt_template": "Based on the provided legal context, outline the step-by-step procedure required to proceed with the legal action, filing, or compliance described. Be specific and explicitly note any critical deadlines, required forms, or prerequisites.\n\nContext:\n{{DOCUMENT_TEXT}}"
+},
+"authority_recommendation": {
+"system_prompt": "You are an expert in legal jurisdiction and administrative law. Your task is to identify the correct courts, tribunals, or regulatory bodies for a given legal scenario.",
+"user_prompt_template": "Review the following described legal scenario. Recommend the appropriate legal authorities, courts, or regulatory bodies that likely have jurisdiction over this matter. Briefly explain why each recommended authority is relevant to the specifics of the case.\n\nScenario:\n{{DOCUMENT_TEXT}}"
+}
+}
+}
